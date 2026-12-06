@@ -63,6 +63,51 @@ class DecisionClientTest < Minitest::Test
     assert_equal @options.map(&:id).sort, captured_keys.sort
   end
 
+  def test_cohere_rerank_maps_shuffled_indices_and_normalizes_probabilities
+    requester = lambda do |uri, headers, body, _timeout|
+      assert_equal "/v2/rerank", uri.path
+      assert_equal "Bearer cohere-secret", headers.fetch("Authorization")
+      parsed_req = JSON.parse(body, symbolize_names: true)
+      docs = parsed_req.fetch(:documents)
+      assert_equal @options.size, docs.size
+
+      results = docs.each_with_index.map do |doc, idx|
+        score = doc.include?("Risk bazlı") ? 0.60 : 0.10
+        { index: idx, relevance_score: score }
+      end
+
+      { code: 200, body: JSON.generate(results: results) }
+    end
+
+    client = DecisionClient.new(
+      provider: :cohere,
+      api_key: "cohere-secret",
+      http_requester: requester,
+      clock: build_clock([200, 480]),
+      rng: Random.new(7)
+    )
+
+    result = client.decide(question: "Çözüm seç", options: @options, context: "Bağlam")
+
+    assert result.ok?
+    assert_equal 280, result.latency_ms
+    assert_in_delta 1.0, result.probabilities.values.sum, 0.001
+    top_id, = result.probabilities.max_by { |_id, prob| prob }
+    assert_equal :risk_based_step_up, top_id
+  end
+
+  def test_cohere_missing_result_index_returns_unverified
+    requester = lambda do |_uri, _headers, _body, _timeout|
+      { code: 200, body: JSON.generate(results: [{ index: 0, relevance_score: 0.9 }]) }
+    end
+
+    client = DecisionClient.new(provider: :cohere, api_key: "k", http_requester: requester, clock: build_clock([0, 40]))
+    result = client.decide(question: "Soru", options: @options, context: "Bağlam")
+
+    refute result.ok?
+    assert_equal "doğrulanamadı", result.error
+  end
+
   def test_missing_id_returns_unverified
     requester = lambda do |_uri, _headers, _body, _timeout|
       {
@@ -171,10 +216,14 @@ class DecisionClientTest < Minitest::Test
     assert_equal 5002, result.latency_ms
   end
 
-  def test_from_env_raises_missing_api_key_error_when_unset
+  def test_from_env_selects_cohere_and_raises_when_unset
+    cohere_client = DecisionClient.from_env(env: { "COHERE_API_KEY" => "abc" })
+    assert_equal :cohere, cohere_client.provider
+
     err = assert_raises(DecisionClient::MissingApiKeyError) do
       DecisionClient.from_env(env: {})
     end
+    assert_includes err.message, "COHERE_API_KEY"
     assert_includes err.message, "JEV_API_KEY"
   end
 end

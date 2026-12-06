@@ -25,5 +25,5 @@ Bu depo, anlık ödeme altyapısı için geliştirilmiş Ruby 3.4 tabanlı TRIZ 
 4. **Enumerable kullanımı:** Sıralama ve seçim `sort_by`, `max_by`, `select`, `sum` gibi Enumerable metotlarıyla yapılır.
 5. **Monkey patch yasağı:** Standart kütüphane sınıfları açılmaz; `method_missing` kullanılmaz.
 6. **Fail-closed ve doğrulama:** Doğrulanamayan model yanıtı puanlanmaz ve hiçbir koşulda rastgele değere düşülmez. Oyuncu veya model `other`/`none` seçtiğinde kapsam uyarısı verilir.
-7. **Sır güvenliği:** API anahtarları (`JEV_API_KEY`, `LLM_API_KEY`) asla koda, teste, README'ye veya commit geçmişine yazılmaz. Anahtar yalnızca `ENV.fetch("JEV_API_KEY")` üzerinden okunur.
+7. **Sır güvenliği:** API anahtarları (`JEV_API_KEY`, `COHERE_API_KEY`, `GEMINI_API_KEY`, `LLM_API_KEY`) asla koda, teste, README'ye veya commit geçmişine yazılmaz. Anahtarlar yalnızca `ENV` üzerinden okunur.
 8. **Enjekte edilebilir bağımlılıklar:** `DecisionClient` HTTP katmanı ve saat (`clock:`), `CLI` ise giriş/çıkış akışları enjekte edilebilir biçimde korunur; tüm testler ağsız çalışır.

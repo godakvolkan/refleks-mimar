@@ -13,24 +13,31 @@ Anlık ödeme altyapısından sorumlu bir yazılım mimarının mühendislik çe
    ```bash
    ruby -v
    ```
-2. TypeSafe Jev API anahtarınızı ortam değişkeni olarak tanımlayın (`.env.example` dosyası yalnızca değişken adını içerir; anahtarlar asla repoya commit'lenmez):
-   - **PowerShell (Windows):**
+2. Desteklenen karar modeli API anahtarlarından birini ortam değişkeni olarak tanımlayın (öncelik sırası: `JEV_API_KEY` → `COHERE_API_KEY` → `GEMINI_API_KEY`; `.env.example` yalnızca değişken adlarını içerir, anahtarlar asla repoya commit'lenmez):
+   - **Cohere Rerank (ücretsiz Trial Key — önerilen, kredi kartı gerektirmez):**
+     - **PowerShell (Windows):**
+       ```powershell
+       $env:COHERE_API_KEY="anahtariniz"
+       ```
+     - **Bash / Zsh (Linux / macOS):**
+       ```bash
+       export COHERE_API_KEY="anahtariniz"
+       ```
+   - **TypeSafe Jev (System One API):**
      ```powershell
      $env:JEV_API_KEY="anahtariniz"
      ```
-   - **Bash / Zsh (Linux / macOS):**
-     ```bash
-     export JEV_API_KEY="anahtariniz"
+   - **Google Gemini Decisions API (`gemini-decision-1`):**
+     ```powershell
+     $env:GEMINI_API_KEY="anahtariniz"
      ```
-   - İsteğe bağlı ortam değişkenleri:
-     - `JEV_API_URL` (varsayılan: `https://api.typesafe.ai/v1/systemone`)
-     - `JEV_MODEL` (varsayılan: `jev-latest`)
+   - İsteğe bağlı model/uç nokta geçersiz kılma değişkenleri: `COHERE_MODEL` (`rerank-v3.5`), `JEV_MODEL` (`jev-latest`), `GEMINI_MODEL` (`gemini-decision-1`).
 3. Oyunu başlatın:
    ```bash
    ruby yenilik.rb
    ```
 
-> `JEV_API_KEY` tanımlı değilse program anlaşılır bir kurulum mesajı basar ve çalışmayı durdurur.
+> Hiçbir API anahtarı tanımlı değilse program anlaşılır bir kurulum mesajı basar ve çalışmayı durdurur.
 
 ---
 
@@ -90,22 +97,38 @@ Duyuruya göre yeni Workday Home (Sana) deneyimi kurumların etkinleştirmesi i�
 
 ## Karne Çıktısı ve Hız Karşılaştırması
 
-> **Not:** Aşağıdaki örnek karne biçimi temsilidir. Canlı `JEV_API_KEY` ile tam bir tur çalıştırıldığında gerçek API yanıt süreleri ve olasılıkları bu bölüme yapıştırılmalıdır.
+Aşağıdaki çıktı, **6 Aralık 2026** tarihinde canlı **Cohere Rerank (`rerank-v3.5`)** API ile çalıştırılan gerçek iki turun (1. tur: ödeme senaryosu, 2. tur: ödeme dışı fail-closed demosu) doğrudan terminal çıktısıdır:
 
 ```text
 TUR 1 · Senaryo: Herkese ek doğrulama
-Adım       Sen                      Jev'in ilk iki adayı                   API      Ceza
-Problem    Dolandırıcılık yakalama  %72 Dolandırıcılık, %18 Yanıt süresi   138 ms   0
-Çelişki    Yanlış ret artar         %64 Yanlış ret, %22 Yanıt süresi       121 ms   0
-Çözüm      Gri bölgeyi incele       %80 Risk bazlı doğrulama, %15 Gri b.   142 ms   65
+Adım       Sen                      Cohere Rerank ilk iki aday             API      Ceza
+Problem    Dolandırıcılık yakalama  %46 Dolandırıcılık yakalama, %18 Dene… 680 ms   0
+Çelişki    Yanlış ret artar         %49 Yanlış ret artar, %32 Manuel ince… 638 ms   0
+Çözüm      Risk bazlı doğrulama     %57 Risk bazlı doğrulama, %21 Hiçbiri  336 ms   0
 -------------------------------------------------------------------------------------
-Modelle uyum: 78/100 · Seviye: Dengeli Mühendis · Ortalama API: 134 ms
-Hız notu: Jev ortalama 134 ms (canlı ölçüm, menü okunurken arka planda). Üretken LLM: 5–11 sn (ders referansı).
+Modelle uyum: 100/100 · Seviye: Refleks Mimar · Ortalama API: 551 ms
+Rozetler: Tam uyum
+Hız notu: Cohere Rerank ortalama 551 ms (canlı ölçüm, menü okunurken arka planda). Üretken LLM: 5–11 sn (ders referansı).
+
+TUR 2 · Senaryo: Ödeme dışı niyet (fail-closed demosu)
+[Kapsam uyarısı] Problem adımı kapsam dışı olarak işaretlendi (kapsam dışı (ortak karar)). Zorla puan üretilmedi.
+Adım       Sen                      Cohere Rerank ilk iki aday             API      Ceza
+Problem    Diğer (kapsam dışı)      %61 Diğer (kapsam dışı), %10 Tekrarlı… 353 ms   kapsam dışı
+-------------------------------------------------------------------------------------
+Modelle uyum: Puanlanmadı · Seviye: Puanlanmadı · Ortalama API: 353 ms
+Rozetler: Kapsam bekçisi
+Hız notu: Cohere Rerank ortalama 353 ms (canlı ölçüm, menü okunurken arka planda). Üretken LLM: 5–11 sn (ders referansı).
+
+TURLAR ÖZETİ
+Tur   Senaryo                      Uyum         Seviye             Rozetler
+-------------------------------------------------------------------------------------
+1     Herkese ek doğrulama         100/100      Refleks Mimar      Tam uyum
+2     Ödeme dışı niyet (fail-clos… Puanlanmadı  Puanlanmadı        Kapsam bekçisi
 ```
 
 ### LLM Hız Kıyası
 
-- **TypeSafe Jev:** Her adımda `Process.clock_gettime(Process::CLOCK_MONOTONIC, :millisecond)` ile canlı ölçülür ve kullanıcı menüyü okurken arka planda çalıştığı için algılanan bekleme süresi sıfıra yakındır.
+- **Karar Modeli (Cohere Rerank `rerank-v3.5`, canlı ölçüm):** Adım başına `336–680 ms` (tur ortalaması `353–551 ms`); ayrıca çağrı kullanıcı menüyü okurken arka planda yapıldığı için algılanan bekleme süresi sıfıra yakındır. Aynı `DecisionClient` arayüzü `JEV_API_KEY` verildiğinde TypeSafe Jev (`jev-latest`), `GEMINI_API_KEY` verildiğinde Gemini Decision (`gemini-decision-1`) ile de doğrudan çalışır.
 - **Üretken LLM (ders referansı):** 5–11 saniye.
 - **İsteğe bağlı gerçek LLM ölçümü:** `LLM_API_KEY` tanımlayarak `ruby scripts/measure_llm.rb` betiği çalıştırılabilir; betik tarih, model adı ve milisaniye ölçümünü basar.
 

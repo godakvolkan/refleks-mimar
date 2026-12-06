@@ -7,14 +7,14 @@ module TrizMatrix
     id: :other,
     label: "Diğer / kapsam dışı",
     short_label: "Diğer (kapsam dışı)",
-    description: "Ödeme altyapısı dışındaki bir niyet, problem veya burada listelenmeyen başka bir seçenek"
+    description: "Görsel tasarım, mobil uygulama ikonu, pazarlama, metin yazarlığı veya yazılım/sistem mühendisliğiyle ilgisiz bambaşka bir konu"
   ).freeze
 
   NONE_OPTION = Option.new(
     id: :none,
     label: "Hiçbiri / kapsam dışı",
     short_label: "Hiçbiri",
-    description: "Listelenen çözüm adaylarının hiçbiri verilen problem ve çelişki için uygun değil"
+    description: "Sunulan mühendislik çözümlerinin hiçbiri uygulanamaz, tamamen ilgisiz"
   ).freeze
 
   GOALS = [

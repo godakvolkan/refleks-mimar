@@ -181,12 +181,12 @@ module Scorecard
     )
   end
 
-  def self.format_round(round_result, env: ENV, tty: $stdout.tty?)
+  def self.format_round(round_result, env: ENV, tty: $stdout.tty?, model_label: "Model")
     use_color = color_enabled?(env: env, tty: tty)
     lines = []
     header = "TUR #{round_result.round_number} · Senaryo: #{round_result.scenario_title}"
     lines << colorize(header, :bold, enabled: use_color)
-    lines << format("%-10s %-24s %-38s %-8s %s", "Adım", "Sen", "Jev'in ilk iki adayı", "API", "Ceza")
+    lines << format("%-10s %-24s %-38s %-8s %s", "Adım", "Sen", "#{model_label} ilk iki aday", "API", "Ceza")
 
     round_result.entries.each do |entry|
       jev_text = format_top_two(entry)
@@ -219,7 +219,7 @@ module Scorecard
     end
 
     if round_result.average_latency_ms
-      lines << "Hız notu: Jev ortalama #{round_result.average_latency_ms} ms (canlı ölçüm, menü okunurken arka planda). Üretken LLM: 5–11 sn (ders referansı)."
+      lines << "Hız notu: #{model_label} ortalama #{round_result.average_latency_ms} ms (canlı ölçüm, menü okunurken arka planda). Üretken LLM: 5–11 sn (ders referansı)."
     else
       lines << "Hız notu: Canlı API ölçümü alınamadı. Üretken LLM: 5–11 sn (ders referansı)."
     end

@@ -28,7 +28,8 @@ class CLI
 
       rounds << round_result
       @output.puts
-      @output.puts Scorecard.format_round(round_result, env: @env, tty: @tty)
+      model_label = @client.respond_to?(:provider_label) ? @client.provider_label : "Model"
+      @output.puts Scorecard.format_round(round_result, env: @env, tty: @tty, model_label: model_label)
       @output.puts
 
       break unless ask_yes_no("Yeni tura geçmek ister misiniz? (e/h): ")
@@ -53,8 +54,9 @@ class CLI
   private
 
   def print_banner
+    model_label = @client.respond_to?(:provider_label) ? @client.provider_label : "Karar Modeli"
     @output.puts "=== Anlık Ödeme Altyapısı · TRIZ Karar Oyunu ==="
-    @output.puts "Mühendislik çelişkisini tanımla, çözümünü seç; TypeSafe Jev arka planda değerlendirsin."
+    @output.puts "Mühendislik çelişkisini tanımla, çözümünü seç; #{model_label} arka planda değerlendirsin."
     @output.puts
   end
 
@@ -89,7 +91,7 @@ class CLI
     goal_outcome = run_decision_step(
       step_name: "Problem",
       prompt_title: "Adım 2 · İyileştirilecek özellik hangisi?",
-      question: "Bu ödeme altyapısı probleminde öncelikle hangi özellik iyileştirilmek isteniyor? Ödeme altyapısı dışıysa other seç.",
+      question: "İyileştirilmek istenen temel özellik hangisi?",
       options: TrizMatrix.goal_options,
       context: "Kullanıcı niyeti: #{intent}"
     )
@@ -104,7 +106,7 @@ class CLI
     effect_outcome = run_decision_step(
       step_name: "Çelişki",
       prompt_title: "Adım 3a · Bu iyileştirme hangi olumsuz etkiyi tetikliyor?",
-      question: "Verilen niyet ve iyileştirilmek istenen özellik dikkate alındığında hangi olumsuz etki ortaya çıkıyor? Kapsam dışıysa other seç.",
+      question: "Bu iyileştirmenin yol açtığı olumsuz etki (çelişki) hangisi?",
       options: effect_options,
       context: "Kullanıcı niyeti: #{intent}\nİyileştirilecek özellik: #{goal_opt.label}"
     )
@@ -119,7 +121,7 @@ class CLI
     solution_outcome = run_decision_step(
       step_name: "Çözüm",
       prompt_title: "Adım 3b · Hangi TRIZ çözüm adayını seçersiniz?",
-      question: "Verilen niyet, iyileştirilecek özellik ve olumsuz etki için en uygun çözüm adayı hangisidir? Hiçbiri uygun değilse none seç.",
+      question: "Bu çelişkiyi çözen en uygun TRIZ mühendislik çözümü hangisi?",
       options: solution_options,
       context: "Kullanıcı niyeti: #{intent}\nİyileştirilecek özellik: #{goal_opt.label}\nOlumsuz etki: #{effect_opt.label}"
     )
