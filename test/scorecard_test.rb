@@ -73,7 +73,12 @@ class ScorecardTest < Minitest::Test
     round = Scorecard.evaluate_round(round_number: 1, scenario_title: "Test", entries: [e1, e2])
     assert_equal 0, round.average_penalty
     assert_equal 100, round.alignment
-    assert_equal "Refleks Mimar", round.level
+    # Doğrulanamayan satır ortalamaya girmez; ancak tur kısmi olarak işaretlenir
+    # ve seviye yanıltıcı olmasın diye "(kısmi)" etiketiyle gösterilir.
+    assert round.partial
+    assert_equal 1, round.scored_count
+    assert_equal 2, round.attempted_count
+    assert_equal "Refleks Mimar (kısmi)", round.level
   end
 
   def test_level_thresholds

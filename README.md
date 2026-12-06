@@ -62,7 +62,9 @@ Her menü ekranda gösterildiği anda Jev çağrısı arka planda (`Thread`) ba�
   - **Tam uyum:** 3 adımda da modelin ilk adayını seçmek.
   - **Kapsam bekçisi:** Model ile birlikte `other` (kapsam dışı) kararı vermek.
   - **Seri:** Art arda iki turda `85+` uyum yakalamak.
-- **Fail-closed:** Oyuncu veya Jev `other`/`none` seçerse ya da API yanıtı doğrulamadan geçmezse (eksik/fazla kimlik, `1 ± 0,02` dışı toplam, HTTP 5xx, zaman aşımı) zorla puan üretilmez ve rastgele değere düşülmez. Kapsam dışı durumda kullanıcıya üç seçenek sunulur: niyeti yeniden yaz, aynı adımı tekrarla, turu bitir.
+- **Fail-closed:** Oyuncu veya Jev `other`/`none` seçerse ya da API yanıtı doğrulamadan geçmezse (eksik/fazla kimlik, `1 ± 0,02` dışı toplam, HTTP 4xx/5xx, zaman aşımı) zorla puan üretilmez ve rastgele değere düşülmez. Doğrulanamayan satırın hata nedeni HTTP koduyla birlikte gösterilir (ör. `doğrulanamadı (HTTP 429)`). Kapsam dışı durumda kullanıcıya üç seçenek sunulur: niyeti yeniden yaz, aynı adımı tekrarla, turu bitir.
+- **Hız limiti dayanıklılığı (HTTP 429):** Ücretsiz Trial anahtarları dakikada az çağrıya izin verir. `DecisionClient`, `429` yanıtında (varsa `Retry-After` başlığına uyarak, yoksa doğrusal `1s, 2s` geri çekilmeyle) çağrıyı en çok iki kez yeniden dener; yine de başarısız olursa adım fail-closed ile `doğrulanamadı (HTTP 429)` işaretlenir.
+- **Kısmi tur dürüstlüğü:** Bir turda 3 adımın tamamı puanlanmazsa (bazıları doğrulanamadıysa) uyum yalnızca puanlanan adımların ortalamasıdır; bu durumda seviye **"(kısmi)"** etiketiyle gösterilir ve karnede kaç adımın puanlandığını belirten bir uyarı satırı basılır. Böylece 3 adımdan yalnızca 1'i puanlanmışken yanıltıcı bir "tam" seviye verilmez.
 - **Renk kontrolü:** `NO_COLOR` tanımlıysa veya çıktı terminal değilse (`$stdout.tty? == false`) ANSI renkleri otomatik kapatılır.
 
 ---
@@ -154,6 +156,6 @@ ruby -Ilib -e 'Dir.glob("test/*_test.rb").each { |f| require File.expand_path(f)
 | Test Dosyası | Kapsam |
 | --- | --- |
 | `test/triz_matrix_test.rb` | 15 çiftin tamamı, `other`/`none` seçenekleri, `KeyError`, benzersiz kimlikler |
-| `test/scorecard_test.rb` | Ceza hesabı (%80/%15 → 65, ilk aday → 0), puanlanmayan satırlar, seviye eşikleri, rozetler, `NO_COLOR` |
-| `test/decision_client_test.rb` | Karıştırılmış sırayla kimlik eşleme, eksik/fazla kimlik, toplam hatası, bozuk JSON, HTTP 500, zaman aşımı, ms ölçümü |
+| `test/scorecard_test.rb` | Ceza hesabı (%80/%15 → 65, ilk aday → 0), puanlanmayan satırlar + **kısmi tur etiketi**, seviye eşikleri, rozetler, `NO_COLOR` |
+| `test/decision_client_test.rb` | Karıştırılmış sırayla kimlik eşleme, eksik/fazla kimlik, toplam hatası, bozuk JSON, HTTP 500 (kod mesajı), zaman aşımı, ms ölçümü, **429 yeniden deneme / `Retry-After` / deneme limiti** |
 | `test/fail_closed_test.rb` | Oyuncu veya model `other`/`none` seçimi, kapsam uyarısı, eksik API anahtarı |

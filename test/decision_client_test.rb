@@ -196,14 +196,88 @@ class DecisionClientTest < Minitest::Test
     assert_equal 65, result.latency_ms
   end
 
-  def test_http_500_returns_unverified
+  def test_http_500_returns_unverified_with_status_code
     requester = ->(_uri, _headers, _body, _timeout) { { code: 500, body: '{"error":"boom"}' } }
     client = DecisionClient.new(api_key: "k", http_requester: requester, clock: build_clock([100, 210]))
     result = client.decide(question: "Soru", options: @options, context: "Bağlam")
 
     refute result.ok?
-    assert_equal "doğrulanamadı", result.error
+    assert_equal "doğrulanamadı (HTTP 500)", result.error
     assert_equal 110, result.latency_ms
+  end
+
+  def test_http_429_is_retried_then_succeeds
+    calls = 0
+    slept = []
+    requester = lambda do |_uri, _headers, _body, _timeout|
+      calls += 1
+      if calls < 3
+        { code: 429, body: "rate limited", retry_after: nil }
+      else
+        {
+          code: 200,
+          body: JSON.generate(
+            answers: {
+              decision: {
+                probabilities: {
+                  risk_based_step_up: 0.80,
+                  gray_zone_review: 0.15,
+                  segment_based_threshold: 0.04,
+                  none: 0.01
+                }
+              }
+            }
+          )
+        }
+      end
+    end
+
+    client = DecisionClient.new(
+      api_key: "k",
+      http_requester: requester,
+      clock: build_clock([0, 50, 50, 90, 90, 140]),
+      sleeper: ->(seconds) { slept << seconds }
+    )
+    result = client.decide(question: "Soru", options: @options, context: "Bağlam")
+
+    assert result.ok?, "429 sonrası yeniden deneme başarılı olmalı"
+    assert_equal 3, calls, "iki kez 429 alıp üçüncüde başarılı olmalı"
+    assert_equal [1.0, 2.0], slept, "doğrusal geri çekilme (1s, 2s) uygulanmalı"
+  end
+
+  def test_http_429_gives_up_after_max_retries_without_blocking
+    slept = []
+    requester = ->(_uri, _headers, _body, _timeout) { { code: 429, body: "rate limited" } }
+    client = DecisionClient.new(
+      api_key: "k",
+      http_requester: requester,
+      clock: build_clock([0, 10]),
+      max_retries: 2,
+      sleeper: ->(seconds) { slept << seconds }
+    )
+    result = client.decide(question: "Soru", options: @options, context: "Bağlam")
+
+    refute result.ok?
+    assert_equal "doğrulanamadı (HTTP 429)", result.error
+    assert_equal 2, slept.size, "en fazla 2 yeniden deneme bekledi"
+  end
+
+  def test_http_429_respects_retry_after_header
+    slept = []
+    calls = 0
+    requester = lambda do |_uri, _headers, _body, _timeout|
+      calls += 1
+      calls == 1 ? { code: 429, body: "slow down", retry_after: "4" } : { code: 500, body: "x" }
+    end
+    client = DecisionClient.new(
+      api_key: "k",
+      http_requester: requester,
+      clock: build_clock([0, 10, 10, 20]),
+      sleeper: ->(seconds) { slept << seconds }
+    )
+    client.decide(question: "Soru", options: @options, context: "Bağlam")
+
+    assert_equal [4.0], slept, "Retry-After başlığındaki saniyeye uyulmalı"
   end
 
   def test_timeout_returns_unavailable_error

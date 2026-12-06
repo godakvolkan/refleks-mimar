@@ -26,6 +26,9 @@ class DecisionClient
   DEFAULT_API_URL = PROVIDERS.fetch(:jev).fetch(:url)
   DEFAULT_MODEL = PROVIDERS.fetch(:jev).fetch(:model)
   DEFAULT_TIMEOUT = 5
+  DEFAULT_MAX_RETRIES = 2
+  DEFAULT_RETRY_WAIT = 1.0
+  RETRYABLE_STATUS = 429
   PROBABILITY_SUM_TOLERANCE = 0.02
   QUESTION_KEY = :decision
 
@@ -93,7 +96,10 @@ class DecisionClient
     timeout: DEFAULT_TIMEOUT,
     http_requester: nil,
     clock: nil,
-    rng: Random.new
+    rng: Random.new,
+    max_retries: DEFAULT_MAX_RETRIES,
+    retry_wait: DEFAULT_RETRY_WAIT,
+    sleeper: nil
   )
     defaults = PROVIDERS.fetch(provider)
     @provider = provider
@@ -104,6 +110,9 @@ class DecisionClient
     @http_requester = http_requester || method(:default_http_request)
     @clock = clock || -> { Process.clock_gettime(Process::CLOCK_MONOTONIC, :millisecond) }
     @rng = rng
+    @max_retries = max_retries
+    @retry_wait = retry_wait
+    @sleeper = sleeper || ->(seconds) { sleep(seconds) }
   end
 
   def provider_label
@@ -114,19 +123,44 @@ class DecisionClient
     shuffled_options = options.shuffle(random: @rng)
     payload = build_payload(question: question, options: shuffled_options, context: context)
     expected_ids = options.map(&:id)
+    body = JSON.generate(payload)
 
-    started_at = @clock.call
-    response = @http_requester.call(@uri, request_headers, JSON.generate(payload), @timeout)
-    latency_ms = [(@clock.call - started_at).round, 0].max
+    attempt = 0
+    loop do
+      started_at = @clock.call
+      begin
+        response = @http_requester.call(@uri, request_headers, body, @timeout)
+      rescue Net::OpenTimeout, Net::ReadTimeout, Timeout::Error, SocketError,
+             Errno::ECONNREFUSED, Errno::ECONNRESET, Errno::EHOSTUNREACH, OpenSSL::SSL::SSLError
+        latency_ms = [(@clock.call - started_at).round, 0].max
+        return Result.new(ok: false, probabilities: nil, latency_ms: latency_ms, error: "model yanıtı alınamadı")
+      end
 
-    parse_and_validate(response, shuffled_options, expected_ids, latency_ms)
-  rescue Net::OpenTimeout, Net::ReadTimeout, Timeout::Error, SocketError,
-         Errno::ECONNREFUSED, Errno::ECONNRESET, Errno::EHOSTUNREACH, OpenSSL::SSL::SSLError
-    latency_ms = [(@clock.call - started_at).round, 0].max
-    Result.new(ok: false, probabilities: nil, latency_ms: latency_ms, error: "model yanıtı alınamadı")
+      latency_ms = [(@clock.call - started_at).round, 0].max
+      code = response.fetch(:code).to_i
+
+      if code == RETRYABLE_STATUS && attempt < @max_retries
+        attempt += 1
+        @sleeper.call(retry_delay(response, attempt))
+        next
+      end
+
+      return parse_and_validate(response, shuffled_options, expected_ids, latency_ms)
+    end
   end
 
   private
+
+  # 429 (hız limiti) için bekleme süresi: sunucu Retry-After verdiyse ona uy,
+  # yoksa deneme sayısına göre doğrusal geri çekilme uygula.
+  def retry_delay(response, attempt)
+    retry_after = response.is_a?(Hash) ? response[:retry_after] : nil
+    if retry_after
+      seconds = retry_after.to_f
+      return seconds if seconds.positive?
+    end
+    @retry_wait * attempt
+  end
 
   def request_headers
     base = {
@@ -186,7 +220,7 @@ class DecisionClient
   def parse_and_validate(response, shuffled_options, expected_ids, latency_ms)
     code = response.fetch(:code).to_i
     unless code.between?(200, 299)
-      return Result.new(ok: false, probabilities: nil, latency_ms: latency_ms, error: "doğrulanamadı")
+      return Result.new(ok: false, probabilities: nil, latency_ms: latency_ms, error: "doğrulanamadı (HTTP #{code})")
     end
 
     parsed = JSON.parse(response.fetch(:body).to_s, symbolize_names: true)
@@ -260,6 +294,6 @@ class DecisionClient
     request.body = body
 
     res = http.request(request)
-    { code: res.code.to_i, body: res.body }
+    { code: res.code.to_i, body: res.body, retry_after: res["retry-after"] }
   end
 end

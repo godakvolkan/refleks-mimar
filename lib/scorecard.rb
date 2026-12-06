@@ -32,7 +32,10 @@ module Scorecard
     :average_penalty,
     :average_latency_ms,
     :level,
-    :badges
+    :badges,
+    :scored_count,
+    :attempted_count,
+    :partial
   )
 
   def self.color_enabled?(env: ENV, tty: $stdout.tty?)
@@ -66,16 +69,18 @@ module Scorecard
     ((top_probability - user_probability) * 100).round
   end
 
-  def self.level_for(alignment)
+  def self.level_for(alignment, partial: false)
     return "Puanlanmadı" if alignment.nil?
 
-    if alignment >= 85
-      "Refleks Mimar"
-    elsif alignment >= 60
-      "Dengeli Mühendis"
-    else
-      "Çelişki Çırağı"
-    end
+    base = if alignment >= 85
+             "Refleks Mimar"
+           elsif alignment >= 60
+             "Dengeli Mühendis"
+           else
+             "Çelişki Çırağı"
+           end
+
+    partial ? "#{base} (kısmi)" : base
   end
 
   def self.evaluate_step(step_name:, user_option:, options:, decision:)
@@ -158,6 +163,10 @@ module Scorecard
     alignment = average_penalty.nil? ? nil : [100 - average_penalty, 0].max
     average_latency_ms = latencies.empty? ? nil : (latencies.sum.to_f / latencies.size).round
 
+    scored_count = scored.size
+    attempted_count = entries.size
+    partial = !alignment.nil? && scored_count < attempted_count
+
     badges = []
     if scored.size == 3 && scored.all?(&:user_matched_top)
       badges << "Tam uyum"
@@ -176,8 +185,11 @@ module Scorecard
       alignment: alignment,
       average_penalty: average_penalty,
       average_latency_ms: average_latency_ms,
-      level: level_for(alignment),
-      badges: badges.freeze
+      level: level_for(alignment, partial: partial),
+      badges: badges.freeze,
+      scored_count: scored_count,
+      attempted_count: attempted_count,
+      partial: partial
     )
   end
 
@@ -213,6 +225,11 @@ module Scorecard
     alignment_text = round_result.alignment.nil? ? "Puanlanmadı" : "#{round_result.alignment}/100"
     avg_api_text = round_result.average_latency_ms.nil? ? "-" : "#{round_result.average_latency_ms} ms"
     lines << "Modelle uyum: #{alignment_text} · Seviye: #{round_result.level} · Ortalama API: #{avg_api_text}"
+
+    if round_result.partial
+      warning = "⚠ Kısmi tur: #{round_result.attempted_count} adımdan yalnızca #{round_result.scored_count}'i puanlandı; kalanlar doğrulanamadı. Uyum yalnızca puanlanan adımların ortalamasıdır."
+      lines << colorize(warning, :yellow, enabled: use_color)
+    end
 
     unless round_result.badges.empty?
       lines << "Rozetler: #{round_result.badges.join(', ')}"
