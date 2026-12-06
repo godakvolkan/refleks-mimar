@@ -75,17 +75,16 @@ Her menü ekranda gösterildiği anda Jev çağrısı arka planda (`Thread`) ba�
 
 ### Problem
 
-Workday, 13 Ekim 2026'daki Workday Rising etkinliğinde **Sana**'yı yeni **Workday Home** olarak duyurdu ([Workday Newsroom](https://newsroom.workday.com/)). Buradaki temel mühendislik problemi, çalışanın doğal dilde başlattığı bir isteği (ör. izin talebi veya toplantı planlama) yalnızca metinle yanıtlamak yerine gerçek zamanlı olarak üzerinde işlem yapılabilen etkileşimli bir arayüze (tarih seçici, canlı takvim, onay kartı vb.) dönüştürmektir.
+Workday, 13 Ekim 2026'daki Workday Rising etkinliğinde **Sana**'yı yeni **Workday Home** olarak duyurdu ([Workday Newsroom](https://newsroom.workday.com/)). Workday'in duyurusuna göre buradaki temel mühendislik problemi, çalışanın doğal dilde başlattığı bir isteği (ör. izin talebi veya toplantı planlama) yalnızca metinle yanıtlamak yerine gerçek zamanlı olarak üzerinde işlem yapılabilen etkileşimli arayüzlere (tarih seçici, canlı takvim, onay kartı vb.) dönüştürmektir. (Arayüzün "her doğal dil isteğinde" bu dönüşümü yaptığı yönündeki ayrıntı resmi duyuruda bu kesinlikte doğrulanmamaktadır; burada yalnızca duyurunun verdiği örnekler aktarılmıştır.)
 
-Duyuruya göre yeni Workday Home (Sana) deneyimi kurumların etkinleştirmesi için erişime açılmıştır; İK ve BT destek taleplerini çözen **Sana Concierge** ise erken benimseyen müşterilere sunulmuş olup genel erişimin 2027'nin ilk takvim çeyreğinde (Q1 2027) başlaması planlanmaktadır.
+Resmi duyuru, yeni Workday Home (Sana) deneyiminin **şu anda erişilebilir ("available now")** olduğunu ve yöneticilerin bu deneyimi ne zaman etkinleştireceğini seçebileceğini belirtmektedir; dolayısıyla tüm müşterilere koşulsuz ve aynı anda açılmış değildir. İK ve BT destek taleplerini çözen **Sana Concierge** ise erken benimseyen müşterilere sunulmuş olup genel erişimin 2027'nin ilk takvim çeyreğinde (Q1 2027) başlaması planlanmaktadır ([Workday Newsroom](https://newsroom.workday.com/)).
 
 ### Neden LLM yerine Jev?
 
 - Workday yapay zekâ yöneticisi **Joel Hellermark**, arayüzü her seferinde baştan sona bir üretken LLM'e çizdirmeyi yavaş bulduğunu; bunun yerine hazır bileşenler arasından seçim yapan bir karar/sınıflandırma modelinin anında yanıt verebildiğini belirtiyor ([The New Stack](https://thenewstack.io/workday-is-using-typesafes-jev-to-build-user-interfaces-on-the-fly/)).
 - Workday seçim mantığını sabit kurallarla kodlamak yerine tasarım sistemindeki atomik bileşenleri Jev'e veriyor; Jev serbest metin üretmeden en fazla 255 seçenek arasından kalibreli olasılık dağılımı döndürüyor (aynı kaynak).
 - Workday ürün yöneticisi **Max Wessel**, genel amaçlı LLM'lerin çıktıyı token token baştan ürettiği için bu yanıt hızına ulaşamadığını vurguluyor ([EnterpriseZine](https://enterprisezine.jp/article/detail/25449?p=2)).
-- Hellermark, Workday'i Jev'i TypeSafe ile birlikte üretime alan ilk kurumsal şirket olarak tanımlıyor ([iTWire](https://itwire.com/business-it-news/data/workdays-joel-hellermark-on-jev-meta-work-and-why-ai-agents-need-deterministic-guardrails)).
-- Workday, 2027 mali yılı 3. çeyrek (Q3 FY27) finansal sonuç görüşmesinde de TypeSafe AI / Jev iş birliğini ve yüksek hızlı model yönlendirme (model routing) katmanının verimliliğini öne çıkardı.
+- Joel Hellermark, Jev'in deterministik güvence sınırları (deterministic guardrails) içinde çalışmasının Workday için neden önemli olduğunu ayrıntılandırıyor ([iTWire](https://itwire.com/business-it-news/data/workdays-joel-hellermark-on-jev-meta-work-and-why-ai-agents-need-deterministic-guardrails)). (Not: "Workday, Jev'i üretime alan *ilk* kurumsal şirkettir" ifadesi bu kaynakta açıkça doğrulanmadığı için kullanılmamıştır.)
 
 ### Sınırlar
 
@@ -128,9 +127,9 @@ Tur   Senaryo                      Uyum         Seviye             Rozetler
 
 ### LLM Hız Kıyası
 
-- **Karar Modeli (Cohere Rerank `rerank-v3.5`, canlı ölçüm):** Adım başına `336–680 ms` (tur ortalaması `353–551 ms`); ayrıca çağrı kullanıcı menüyü okurken arka planda yapıldığı için algılanan bekleme süresi sıfıra yakındır. Aynı `DecisionClient` arayüzü `JEV_API_KEY` verildiğinde TypeSafe Jev (`jev-latest`), `GEMINI_API_KEY` verildiğinde Gemini Decision (`gemini-decision-1`) ile de doğrudan çalışır.
-- **Üretken LLM (ders referansı):** 5–11 saniye.
-- **İsteğe bağlı gerçek LLM ölçümü:** `LLM_API_KEY` tanımlayarak `ruby scripts/measure_llm.rb` betiği çalıştırılabilir; betik tarih, model adı ve milisaniye ölçümünü basar.
+- **Karar Modeli (Cohere Rerank `rerank-v3.5`, canlı ölçüm):** Adım başına `336–680 ms` (tur ortalaması `353–551 ms`). Bu değerler dış bir kaynaktan değil, **bu projenin kendi terminal çıktısından** (6 Aralık 2026, Windows/Ruby 3.4 ortamı) gelen ölçümlerdir. Çağrı kullanıcı menüyü okurken arka planda yapıldığı için algılanan bekleme süresi sıfıra yakındır. Aynı `DecisionClient` arayüzü `JEV_API_KEY` verildiğinde TypeSafe Jev (`jev-latest`), `GEMINI_API_KEY` verildiğinde Gemini Decision (`gemini-decision-1`) ile de doğrudan çalışır.
+- **Üretken LLM — yalnızca ders referansı (`5–11 sn`):** Bu rakam **doğrulanmış, adil bir kıyaslama değildir.** Kaynağı, modeli, donanımı, istek içeriği ve ölçüm yöntemi belirtilmemiştir; yalnızca derste anılan kaba bir büyüklük mertebesidir. Karar modeli ile üretken LLM mimarilerinin farkını (seçenek kümesine olasılık vermek ↔ token token metin üretmek) göstermek için anılır; birebir hız iddiası olarak okunmamalıdır.
+- **Aynı ortamda doğrulanmış kıyas için:** `LLM_API_KEY` tanımlayarak `ruby scripts/measure_llm.rb` betiği çalıştırılabilir; betik aynı makinede gerçek bir üretken LLM'e tek istek atıp tarih, model adı ve milisaniye ölçümünü basar. Adil bir karşılaştırma ancak bu şekilde, model ve koşul belirtilerek yapılmalıdır.
 
 ---
 
