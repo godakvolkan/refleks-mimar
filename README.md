@@ -125,9 +125,19 @@ Tur   Senaryo                      Uyum         Seviye             Rozetler
 2     Ödeme dışı niyet (fail-clos… Puanlanmadı  Puanlanmadı        Kapsam bekçisi
 ```
 
+> **Soğuk başlangıç uyarısı (dürüstlük notu):** Yukarıdaki `336–680 ms` değerleri **ısınmış** (ard arda) çağrılara aittir. Oturumun **ilk** Cohere çağrısı, bağlantı kurulumu + sağlayıcı soğuk başlangıcı nedeniyle **birkaç saniye** sürebilir ve 5 sn'lik zaman aşımını aşarsa o adım `model yanıtı alınamadı → doğrulanamadı` olarak işaretlenir (fail-closed; zorla puan üretilmez). Farklı bir makinede alınan gerçek bir çalıştırmada ilk adım bu şekilde zaman aşımına düşmüş, sonraki adımlar `~350–1000 ms` dönmüştür:
+>
+> ```text
+> Problem    Tekrarlı ödeme önleme    model yanıtı alınamadı                 11110 ms doğrulanamadı
+> Çelişki    Meşru tekrar reddi       %60 Meşru tekrar reddi, %27 Yazma gec… 1023 ms  0
+> Çözüm      Anahtar + gövde özeti    %56 İşlem başına anahtar, %35 Hiçbiri  346 ms   48
+> ```
+>
+> Yani "refleks hızı" ısınmış çağrılar için geçerlidir; ilk çağrı için garanti edilmez. Program bu durumu çökerek değil, fail-closed ile dürüstçe karşılar.
+
 ### LLM Hız Kıyası
 
-- **Karar Modeli (Cohere Rerank `rerank-v3.5`, canlı ölçüm):** Adım başına `336–680 ms` (tur ortalaması `353–551 ms`). Bu değerler dış bir kaynaktan değil, **bu projenin kendi terminal çıktısından** (6 Aralık 2026, Windows/Ruby 3.4 ortamı) gelen ölçümlerdir. Çağrı kullanıcı menüyü okurken arka planda yapıldığı için algılanan bekleme süresi sıfıra yakındır. Aynı `DecisionClient` arayüzü `JEV_API_KEY` verildiğinde TypeSafe Jev (`jev-latest`), `GEMINI_API_KEY` verildiğinde Gemini Decision (`gemini-decision-1`) ile de doğrudan çalışır.
+- **Karar Modeli (Cohere Rerank `rerank-v3.5`, canlı ölçüm):** Isınmış çağrılarda adım başına `336–680 ms` (tur ortalaması `353–551 ms`). Bu değerler dış bir kaynaktan değil, **bu projenin kendi terminal çıktısından** (6 Aralık 2026, Windows/Ruby 3.4 ortamı) gelen ölçümlerdir. **İlk (soğuk) çağrı birkaç saniye sürebilir** (yukarıdaki soğuk başlangıç uyarısına bakın); zaman aşımını aşarsa adım fail-closed ile `doğrulanamadı` işaretlenir. Çağrı kullanıcı menüyü okurken arka planda yapıldığı için ısınmış çağrılarda algılanan bekleme süresi sıfıra yakındır. Aynı `DecisionClient` arayüzü `JEV_API_KEY` verildiğinde TypeSafe Jev (`jev-latest`), `GEMINI_API_KEY` verildiğinde Gemini Decision (`gemini-decision-1`) ile de doğrudan çalışır.
 - **Üretken LLM — yalnızca ders referansı (`5–11 sn`):** Bu rakam **doğrulanmış, adil bir kıyaslama değildir.** Kaynağı, modeli, donanımı, istek içeriği ve ölçüm yöntemi belirtilmemiştir; yalnızca derste anılan kaba bir büyüklük mertebesidir. Karar modeli ile üretken LLM mimarilerinin farkını (seçenek kümesine olasılık vermek ↔ token token metin üretmek) göstermek için anılır; birebir hız iddiası olarak okunmamalıdır.
 - **Aynı ortamda doğrulanmış kıyas için:** `LLM_API_KEY` tanımlayarak `ruby scripts/measure_llm.rb` betiği çalıştırılabilir; betik aynı makinede gerçek bir üretken LLM'e tek istek atıp tarih, model adı ve milisaniye ölçümünü basar. Adil bir karşılaştırma ancak bu şekilde, model ve koşul belirtilerek yapılmalıdır.
 
